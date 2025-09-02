@@ -25,12 +25,13 @@ class Strategy(ABC):
             Normalized distribution (P[X=0], P[X=1], P[X=2]).
         """
 
+        # Validaciones
         if not isinstance(origin, dict):
             raise TypeError("Origin must be a dict.")
         if len(origin) == 0:
             raise ValueError("Origin is empty.")
         total = float(np.sum(list(origin.values())))
-        if total <= 0:
+        if total <= 0: # Si la suma no positiva, no se puede normalizar la medida de probabilidad
             raise ValueError("Origin probabilities must result in positive value.")
 
         norm_origin = {w: float(p) / total for w, p in origin.items()} # Normalizar la medida base sobre Ω
@@ -66,6 +67,7 @@ class Strategy(ABC):
             Expected payoff of each action a=0,1,2.
         """
 
+        # Convertir/normalizar la distribución del oponente p(o)
         if isinstance(opponent_dist, dict):
             p = np.array([opponent_dist.get(i, 0.0) for i in range(3)], dtype=float)
         else:
@@ -77,6 +79,7 @@ class Strategy(ABC):
             raise ValueError("Must have positive sum.")
         p = np.clip(p, 0.0, np.inf) / p.sum()
 
+        # Validar la tabla de pagos
         table = np.asarray(payoff_table, dtype=float)
         if table.shape != (3, 3):
             raise ValueError("Must have shape (3,3).")
@@ -103,6 +106,7 @@ class Strategy(ABC):
             Expected utility of each action a=0,1,2.
         """
 
+        # Convertir/normalizar p(o) como en expected_payoff
         if isinstance(opponent_dist, dict):
             p = np.array([opponent_dist.get(i, 0.0) for i in range(3)], dtype=float)
         else:
@@ -114,11 +118,25 @@ class Strategy(ABC):
             raise ValueError("Must have positive sum.")
         p = np.clip(p, 0.0, np.inf) / p.sum()
 
+        # Validar y aplicar utilidad sobre la matriz de pagos
         table = np.asarray(payoff_table, dtype=float)
         if table.shape != (3, 3):
             raise ValueError("Must have shape (3,3).")
 
+        # utility_fn se aplica sobre la matriz de pagos
         util_table = utility_fn(table)
+
+        util_table = np.asarray(util_table)
+        if util_table.shape != table.shape:
+            # Intentar aplicar elemento a elemento
+            try:
+                util_table = np.vectorize(utility_fn)(table)
+            except Exception:
+                pass
+            util_table = np.asarray(util_table)
+            # Si aún no coincide, broadcastear el escalar a (3,3)
+            if util_table.shape != table.shape:
+                util_table = np.full_like(table, float(np.squeeze(util_table)))
 
         return util_table @ p # Returns ndarray of shape (3,). Expected utility of each action a=0,1,2.
 

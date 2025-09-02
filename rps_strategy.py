@@ -41,10 +41,11 @@ class RPSStrategy(Strategy):
                 2: [10],             # Scissors
             }
 
-        self.origin = origin
+        self.origin = origin # Guardar referencia
         self.mapping = mapping
-        self.opponent_dist = self.compute_distribution(self.origin, self.mapping)
+        self.opponent_dist = self.compute_distribution(self.origin, self.mapping) # Distribución del oponente inducida por (origin, mapping): p(o) en {0,1,2}
         self.payoff_table = self.PAYOFF_TABLE.copy()
+        self._p = np.asarray(self.opponent_dist, dtype=float)
 
     def decision(self, rng: np.random.Generator) -> int:
         """
