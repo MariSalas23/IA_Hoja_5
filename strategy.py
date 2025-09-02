@@ -24,7 +24,30 @@ class Strategy(ABC):
         dist : ndarray of shape (3,)
             Normalized distribution (P[X=0], P[X=1], P[X=2]).
         """
-        pass  # TODO
+
+        if not isinstance(origin, dict):
+            raise TypeError("Origin must be a dict.")
+        if len(origin) == 0:
+            raise ValueError("Origin is empty.")
+        total = float(np.sum(list(origin.values())))
+        if total <= 0:
+            raise ValueError("Origin probabilities must result in positive value.")
+
+        norm_origin = {w: float(p) / total for w, p in origin.items()} # Normalizar la medida base sobre Ω
+
+        dist = np.zeros(3, dtype=float)
+        for k in (0, 1, 2): # Acumular por categorías: 0,1,2
+            ws = mapping.get(k, [])
+            s = 0.0
+            for w in ws:
+                s += norm_origin.get(w, 0.0)
+            dist[k] = s
+
+        s = dist.sum() # Normalizar en caso de que el mapping no cubra toda la masa
+        if s > 0:
+            dist = dist / s
+
+        return dist # Returns ndarray of shape (3,). Normalized distribution (P[X=0], P[X=1], P[X=2]).
 
     def expected_payoff(self, opponent_dist, payoff_table) -> np.ndarray:
         """
@@ -42,7 +65,24 @@ class Strategy(ABC):
         values : ndarray of shape (3,)
             Expected payoff of each action a=0,1,2.
         """
-        pass  # TODO
+
+        if isinstance(opponent_dist, dict):
+            p = np.array([opponent_dist.get(i, 0.0) for i in range(3)], dtype=float)
+        else:
+            p = np.asarray(opponent_dist, dtype=float).reshape(-1)
+        if p.size != 3:
+            raise ValueError("Must have length 3.")
+        s = p.sum()
+        if s <= 0:
+            raise ValueError("Must have positive sum.")
+        p = np.clip(p, 0.0, np.inf) / p.sum()
+
+        table = np.asarray(payoff_table, dtype=float)
+        if table.shape != (3, 3):
+            raise ValueError("Must have shape (3,3).")
+
+        # Valor esperado por acción (fila)
+        return table @ p # Returns ndarray of shape (3,). Expected payoff of each action a=0,1,2.
 
     def expected_utility(self, opponent_dist, payoff_table, utility_fn) -> np.ndarray:
         """
@@ -62,7 +102,25 @@ class Strategy(ABC):
         values : ndarray of shape (3,)
             Expected utility of each action a=0,1,2.
         """
-        pass  # TODO
+
+        if isinstance(opponent_dist, dict):
+            p = np.array([opponent_dist.get(i, 0.0) for i in range(3)], dtype=float)
+        else:
+            p = np.asarray(opponent_dist, dtype=float).reshape(-1)
+        if p.size != 3:
+            raise ValueError("Must have length 3.")
+        s = p.sum()
+        if s <= 0:
+            raise ValueError("Must have positive sum.")
+        p = np.clip(p, 0.0, np.inf) / p.sum()
+
+        table = np.asarray(payoff_table, dtype=float)
+        if table.shape != (3, 3):
+            raise ValueError("Must have shape (3,3).")
+
+        util_table = utility_fn(table)
+
+        return util_table @ p # Returns ndarray of shape (3,). Expected utility of each action a=0,1,2.
 
     @abstractmethod
     def decision(self, rng: np.random.Generator) -> int:
